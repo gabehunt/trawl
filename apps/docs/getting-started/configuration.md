@@ -672,6 +672,32 @@ that cannot fit the total cap, or an assembly failure leave `mhtml` unset and ne
 the scrape. Archives may contain credentials, personal data and executable target scripts,
 so treat them as sensitive untrusted output.
 
+## HAR Capture
+
+Only read when a request sets `har: true` (or a session is created with `har: true`) - see
+[Native API](/api-reference/native-api#har-capture). Without it no HAR recorder is attached
+and no capture is written.
+
+| Variable               |   Default | Purpose                                                                                     |
+| ---------------------- | --------: | ------------------------------------------------------------------------------------------- |
+| `HAR_DIR`              | unset     | Directory for saved captures. Each run is `<HAR_DIR>/<runId>/recording.har` plus `metadata.json`; empty keeps HAR inline only. Compose sets `/data/hars` |
+| `HAR_MAX_ENTRIES`      |    `1000` | Exchanges recorded per capture; requests past it are counted in `log.comment`              |
+| `HAR_MAX_BODY_BYTES`   | `2097152` | Largest single request or response body embedded                                             |
+| `HAR_MAX_TOTAL_BYTES`  | `16777216`| Total response-body bytes kept across one capture                                            |
+| `HAR_BODY_TIMEOUT_MS`  |    `3000` | Maximum wait for in-flight body reads when flushing a capture                               |
+
+The recorder captures request and response headers, cookies, query strings, post data,
+status, redirect targets, timings and bounded bodies for every exchange. Image, font and
+media asset bodies are skipped (the exchange is still listed); text-like and
+`document`/`xhr`/`fetch` bodies are embedded, base64-encoded when binary. An entry that
+exceeds a body budget is kept without its body and notes why in
+`response.content.comment`. Text `size` is the decoded byte length, not the compressed wire
+size. Every capture may contain cookies, bearer tokens, CSRF values, credentials and
+personal data - treat it as sensitive, keep `HAR_DIR` private and delete captures you no
+longer need. For RAE integration, mount RAE's `~/.reverse-api/runs/har` directory at
+`/data/hars` (or set `HAR_DIR` to that path) and pass the returned `runId` to
+`reverse-api-engineer engineer <runId>`.
+
 ## Optional external CAPTCHA solver
 
 Built-in solvers remain the default. Set `CAPTCHA_SOLVER=2captcha` and

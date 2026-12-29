@@ -20,6 +20,7 @@ import type {
   TierResult,
   WafDetection,
 } from "../../types/src/api"
+import type { HarDocument, HarFileInfo } from "../../types/src/har"
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -202,6 +203,28 @@ export const isDashboardSnapshot = (value: unknown): value is DashboardSnapshot 
       optionalCaptchaOutcomes(row.captchas),
   )
 
+export const isHarDocument = (value: unknown): value is HarDocument =>
+  isRecord(value) &&
+  isRecord(value.log) &&
+  value.log.version === "1.2" &&
+  isRecord(value.log.creator) &&
+  typeof value.log.creator.name === "string" &&
+  typeof value.log.creator.version === "string" &&
+  (value.log.pages === undefined || Array.isArray(value.log.pages)) &&
+  Array.isArray(value.log.entries) &&
+  value.log.entries.every(
+    (entry) => isRecord(entry) && isRecord(entry.request) && isRecord(entry.response) && isRecord(entry.timings),
+  )
+
+export const isHarFileInfo = (value: unknown): value is HarFileInfo =>
+  isRecord(value) &&
+  typeof value.runId === "string" &&
+  /^[A-Za-z0-9_-]{1,64}$/.test(value.runId) &&
+  typeof value.path === "string" &&
+  typeof value.url === "string" &&
+  positiveNumber(value.entries) &&
+  positiveNumber(value.bytes)
+
 export const isSession = (value: unknown): value is BrowserSession =>
   isRecord(value) &&
   typeof value.id === "string" &&
@@ -209,7 +232,8 @@ export const isSession = (value: unknown): value is BrowserSession =>
   finiteNumber(value.expiresAt) &&
   typeof value.busy === "boolean" &&
   typeof value.keepPage === "boolean" &&
-  (value.publicOnly === undefined || typeof value.publicOnly === "boolean")
+  (value.publicOnly === undefined || typeof value.publicOnly === "boolean") &&
+  (value.harRunId === undefined || (typeof value.harRunId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value.harRunId)))
 
 export const isCookie = (value: unknown): value is Cookie =>
   isRecord(value) &&
@@ -249,7 +273,9 @@ export const isScrapeResponse = (value: unknown): value is ScrapeResponse =>
     (value.bodyEncoding === "base64" ? typeof value.body === "string" : isNavigationBody(value.body))) &&
   (value.bodyEncoding === undefined || value.bodyEncoding === "base64") &&
   (value.responseHeaders === undefined || stringRecord(value.responseHeaders)) &&
-  [value.contentType, value.screenshot, value.mhtml, value.certificateError].every(optionalString) &&
+  [value.contentType, value.screenshot, value.mhtml, value.certificateError, value.harError].every(optionalString) &&
+  (value.har === undefined || isHarDocument(value.har)) &&
+  (value.harFile === undefined || isHarFileInfo(value.harFile)) &&
   (value.consoleLogs === undefined || (Array.isArray(value.consoleLogs) && value.consoleLogs.every(isConsoleLog))) &&
   (value.networkLogs === undefined || (Array.isArray(value.networkLogs) && value.networkLogs.every(isNetworkLog))) &&
   (value.redirectChain === undefined ||

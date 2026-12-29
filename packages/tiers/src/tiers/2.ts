@@ -11,7 +11,9 @@ import { reportBlocked } from "../utils/blockedEvidence"
 import {
   captureBrowserDocument,
   captureHistorySnapshot,
+  finishHarCapture,
   observeBrowserPage,
+  startHarCapture,
   waitForBrowserLoad,
 } from "../utils/browserCapture"
 import { persistentBrowserWall } from "../utils/browserWall"
@@ -61,6 +63,7 @@ async function runTier2Task(
   let openingPage: ReturnType<typeof activeContext.newPage> | undefined
   // The page's tracker, kept for the catch below: a throw can follow a proxy's refusal.
   let refusalTracker: MainDocumentResponseTracking | undefined
+  let harRecorder: ReturnType<typeof startHarCapture>
 
   const budget = capture.budget
   if (!budget) throw new Error("Browser task requires an operation budget")
@@ -90,6 +93,7 @@ async function runTier2Task(
     }
     openingPage = activeContext.newPage()
     page = await openingPage
+    harRecorder = startHarCapture(page, capture)
     if (capture.observePage) stopObserving = observeBrowserPage(page, 2, handle, capture, budget)
     budget.check()
     page.setDefaultTimeout?.(Math.max(1, budget.remaining()))
@@ -390,6 +394,7 @@ async function runTier2Task(
     const cookies: Cookie[] = toCookies(await activeContext.cookies(page.url()))
 
     const captured = await captureResponse(mainResponse.response)
+    const har = await finishHarCapture(harRecorder, budget.remaining())
 
     if (capture.historySnapshot) await captureHistorySnapshot(page, 2, capture, budget, shot)
     if (proxyUrl && mainResponse.proxyAuthRejected) return proxyAuthenticationFailure(2, start)
@@ -409,6 +414,7 @@ async function runTier2Task(
       ...evidence,
       redirectChain: capture.redirectChain ? mainResponse.redirectChain : undefined,
       mhtml: isHtmlContentType(captured.contentType) ? pageCapture.archive(page.url(), finalHtml) : undefined,
+      har,
     }
   } catch (err) {
     // Whatever threw, a repeated challenge means the proxy refused the credentials (Firefox
@@ -422,6 +428,7 @@ async function runTier2Task(
     }
   } finally {
     stopObserving?.()
+    harRecorder?.detach()
     await close()
     disown()
   }

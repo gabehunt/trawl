@@ -71,7 +71,7 @@ export const settingSections = [
     get description() {
       return t("ui.limitsForScreenshotsCapturedResponsesArchivesAndFavicons")
     },
-    groups: ["screenshot", "blocked", "diagnostics", "redirect", "capture", "mhtml", "favicon"],
+    groups: ["screenshot", "blocked", "diagnostics", "redirect", "capture", "mhtml", "har", "favicon"],
   },
   {
     id: "metrics",

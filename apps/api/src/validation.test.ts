@@ -156,6 +156,26 @@ describe("API request validation", () => {
     }
   })
 
+  test("validates HAR capture flags and RAE-compatible capture ids", () => {
+    expect(() =>
+      validateScrapeRequest({ url: "https://example.com", har: true, harRunId: "abc123def456" }),
+    ).not.toThrow()
+    expect(() => validateScrapeRequest({ url: "https://example.com", har: true })).not.toThrow()
+    for (const har of ["true", 1, null]) {
+      expect(() => validateScrapeRequest({ url: "https://example.com", har })).toThrow(
+        new RequestValidationError("har must be a boolean", 400),
+      )
+    }
+    expect(() => validateScrapeRequest({ url: "https://example.com", harRunId: "abc123" })).toThrow(
+      new RequestValidationError("harRunId requires har: true", 400),
+    )
+    for (const harRunId of ["", "a/b", "a.b", "a b", "x".repeat(65), 42]) {
+      expect(() => validateScrapeRequest({ url: "https://example.com", har: true, harRunId })).toThrow(
+        RequestValidationError,
+      )
+    }
+  })
+
   test("extracts only string URLs for error envelopes", () => {
     expect(requestUrl({ url: "https://example.com" })).toBe("https://example.com")
     expect(requestUrl({ url: 42 })).toBe("")

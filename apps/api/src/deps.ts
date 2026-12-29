@@ -47,6 +47,7 @@ import {
   WAF_DETECTION_ENABLED,
 } from "./config"
 import { createInstanceLookup } from "./dns"
+import { hars } from "./harStore"
 import { log, safeMessage } from "./logger"
 import { createPublicUrlValidator } from "./outbound-policy"
 import { isLocalMitmProxy, localProxyCa } from "./proxy/localTrust"
@@ -352,6 +353,18 @@ export const initPool = async ({
       ? (page, sessionId, browser, busy) =>
           observations.register(page, { sessionId, browserId: browser.id, headful: browser.headful, busy })
       : undefined,
+    onHarSnapshot: async ({ sessionId, runId, har, url }) => {
+      if (!hars) return
+      try {
+        await hars.save({ runId, har, sessionId, url, source: "session" })
+      } catch (error) {
+        log("warn", "api", {
+          event: "har.save-failed",
+          session: sessionId,
+          reason: safeMessage(error instanceof Error ? error.message : String(error)),
+        })
+      }
+    },
     acquireBrowser: (domain, budgetMs, options) => getDeps().acquireBrowser(domain, budgetMs, options),
     releaseBrowser: (handle) => getDeps().releaseBrowser(handle),
     maxSessions: BROWSER_SESSION_MAX_ENTRIES,

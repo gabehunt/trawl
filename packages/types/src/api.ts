@@ -1,3 +1,5 @@
+import type { HarDocument, HarFileInfo } from "./har"
+
 export interface Cookie {
   name: string
   value: string
@@ -98,6 +100,14 @@ export interface ScrapeRequest {
   // not snapshotted by the engine - Firefox has no Page.captureSnapshot. Off by default;
   // only bounded, identity-encoded responses with a declared length are read.
   mhtml?: boolean
+  // Opt-in HAR 1.2 recording of the page's network exchanges from the browser tiers
+  // (2-4), returned as `ScrapeResult.har`. Bounded by the HAR_* limits. Off by default.
+  // Pair with `skipHttp: true` / `maxTier: 3` (or SCRAPE_MIN_TIER=3) to force a browser.
+  har?: boolean
+  // Capture id used when HAR_DIR is configured; the recording is written to
+  // `<HAR_DIR>/<harRunId>/recording.har` in the layout RAE's `engineer` expects.
+  // 1-64 letters, numbers, underscores or hyphens. Defaults to a generated 12-hex id.
+  harRunId?: string
   // Opt-in: load the page even when its TLS certificate fails verification (expired,
   // self-signed, issued for another host). Off by default, so every other caller keeps a
   // verified connection. Because an unverified connection no longer proves whose page came
@@ -271,6 +281,15 @@ export interface ScrapeResponse {
   // presence rules as `consoleLogs`. An approximation of browser "Save as MHTML", not a
   // byte-faithful snapshot; omissions are counted inside the archive.
   mhtml?: string
+  // HAR 1.2 recording of the browser tier's network exchanges, present only when the
+  // request asked for it and a browser tier served the page.
+  har?: HarDocument
+  // Present when HAR_DIR is configured and the HAR was written to disk. `runId` is the
+  // id to pass to `reverse-api-engineer engineer <runId>` when HAR_DIR is RAE's
+  // `<runs>/har` directory (or is mounted there).
+  harFile?: HarFileInfo
+  // Why a requested on-disk HAR could not be written. The inline `har` is unaffected.
+  harError?: string
   // Why a Tier 1 TLS hop's certificate failed verification when `ignoreCertificateErrors`
   // was set and the page was served anyway (e.g. "self-signed certificate"). Absent when
   // every observed certificate verified, when the caller did not opt in, and when no
@@ -366,6 +385,8 @@ export interface BrowserSession {
   busy: boolean
   keepPage: boolean
   publicOnly?: boolean
+  // Capture id of the HAR recorded across this session's operations, when enabled.
+  harRunId?: string
 }
 
 export interface CreateBrowserSession {
@@ -378,6 +399,13 @@ export interface CreateBrowserSession {
   keepPage?: boolean
   // Isolate agent-facing sessions behind the public-destination egress policy.
   publicOnly?: boolean
+  // Record the retained page's network exchanges into one HAR across operations.
+  // Requires keepPage. Read it with GET /sessions/:id/har; when HAR_DIR is set it is
+  // also saved as `<HAR_DIR>/<harRunId>/recording.har` after each operation.
+  har?: boolean
+  // Capture id for a session HAR (1-64 letters, numbers, underscores or hyphens).
+  // Defaults to a generated 12-hex id.
+  harRunId?: string
 }
 
 export interface SessionEvalRequest {

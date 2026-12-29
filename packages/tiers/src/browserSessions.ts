@@ -1,15 +1,21 @@
 import { type BrowserHandle, closeTemporaryContext, newFreshContext } from "@trawl/browser"
-import type { BrowserSession, Cookie, CreateBrowserSession } from "@trawl/types"
+import type { BrowserSession, Cookie, CreateBrowserSession, HarDocument } from "@trawl/types"
 import type { FrameLocator, Locator, Page } from "patchright"
 import type { AcquireOptions } from "./orchestrator"
 import { type CaptchaType, type SolveResult, solvePageCaptchas } from "./solvers"
 import { toCookies } from "./utils/cookies"
 import { RequestBudget, sleep } from "./utils/deadline"
+import { HarRecorder, newHarRunId, validateHarRunId } from "./utils/har"
 import { type Box, moveMouse, notePointer, type Point, type Size, viewportOf } from "./utils/pointer"
 import { normalizeProxy } from "./utils/proxyRotator"
 import { RequestValidationError } from "./utils/sanitize"
 
 type Context = Awaited<ReturnType<typeof newFreshContext>>
+interface SessionHar {
+  runId: string
+  recorder: HarRecorder
+  lastEntries: number
+}
 interface Entry {
   info: BrowserSession
   options: CreateBrowserSession
@@ -25,6 +31,7 @@ interface Entry {
   closing?: Promise<void>
   opening?: Promise<Context>
   sessionStorage: Map<string, [string, string][]>
+  har?: SessionHar
 }
 interface Options {
   observeSessionPage?: (
@@ -33,6 +40,14 @@ interface Options {
     browser: Pick<BrowserHandle, "id" | "headful">,
     busy: () => boolean,
   ) => () => void
+  // Persists a session HAR snapshot after each operation (and before teardown).
+  // Errors are swallowed by the session manager: recording must not fail the operation.
+  onHarSnapshot?: (snapshot: {
+    sessionId: string
+    runId: string
+    har: HarDocument
+    url?: string
+  }) => Promise<void> | void
   acquireBrowser(domain: string, budgetMs: number, options: AcquireOptions): Promise<BrowserHandle>
   releaseBrowser(handle: BrowserHandle): void
   maxSessions?: number
@@ -313,6 +328,12 @@ export class BrowserSessions {
     }
     if (this.deps.requireProxy && !proxy)
       throw new RequestValidationError("Minimum tier 4 requires a session proxy", 400)
+    if (options.harRunId !== undefined) {
+      validateHarRunId(options.harRunId)
+      if (!options.har) throw new RequestValidationError("harRunId requires har: true", 400)
+    }
+    if (options.har && !options.keepPage)
+      throw new RequestValidationError("HAR recording requires a session with keepPage: true", 400)
     await this.sweep()
     if (this.stopped) throw new RequestValidationError("Session manager is shutting down", 503)
     const existing = this.entries.get(id)
@@ -325,6 +346,9 @@ export class BrowserSessions {
     if (this.entries.size + this.closing.size >= this.maxSessions)
       throw new RequestValidationError("Browser session limit reached", 429)
     const now = this.now()
+    const har = options.har
+      ? { runId: options.harRunId ?? newHarRunId(), recorder: new HarRecorder(), lastEntries: 0 }
+      : undefined
     const entry: Entry = {
       info: {
         id,
@@ -333,10 +357,12 @@ export class BrowserSessions {
         busy: false,
         keepPage: Boolean(options.keepPage),
         ...(options.publicOnly ? { publicOnly: true } : {}),
+        ...(har ? { harRunId: har.runId } : {}),
       },
       options: { ...options, proxy },
       busy: false,
       sessionStorage: new Map(),
+      har,
     }
     this.entries.set(id, entry)
     if (!this.timer) {
@@ -384,6 +410,35 @@ export class BrowserSessions {
 
   options(id: string): Readonly<CreateBrowserSession> {
     return { ...this.require(id).options }
+  }
+
+  /** Flushes and returns the HAR accumulated by a session created with `har: true`. */
+  async har(id: string, budget?: RequestBudget): Promise<{ runId: string; har: HarDocument }> {
+    const entry = this.require(id)
+    if (!entry.har) throw new RequestValidationError("Session was not created with HAR recording", 400)
+    if (entry.busy) throw new RequestValidationError("Session is busy; retry after its request completes", 409)
+    const timeout = budget ? Math.min(3_000, Math.max(0, budget.remaining())) : 3_000
+    await entry.har.recorder.flush(timeout)
+    await this.snapshotHar(entry, timeout)
+    return { runId: entry.har.runId, har: entry.har.recorder.document() }
+  }
+
+  private async snapshotHar(entry: Entry, timeoutMs: number): Promise<void> {
+    const har = entry.har
+    if (!har || !this.deps.onHarSnapshot) return
+    try {
+      await har.recorder.flush(timeoutMs)
+      const entries = har.recorder.entryCount()
+      if (entries === 0 || entries === har.lastEntries) return
+      let url: string | undefined
+      try {
+        if (entry.page && !entry.page.isClosed()) url = entry.page.url()
+      } catch {}
+      await this.deps.onHarSnapshot({ sessionId: entry.info.id, runId: har.runId, har: har.recorder.document(), url })
+      har.lastEntries = entries
+    } catch {
+      // HAR persistence is best effort and must never fail a session operation.
+    }
   }
 
   async destroy(id: string): Promise<void> {
@@ -646,6 +701,7 @@ export class BrowserSessions {
         stopObservation(entry)
         const page: Page = await budget.run(() => context.newPage())
         entry.page = page
+        entry.har?.recorder.attach(page)
         entry.requestId = undefined
         try {
           entry.stopObservation = this.deps.observeSessionPage?.(
@@ -668,6 +724,7 @@ export class BrowserSessions {
         .run(() => operation(acquired, context, entry.sessionStorage, entry.page))
         .finally(forgetPointer)
       if (domain) entry.requestId = requestId
+      await this.snapshotHar(entry, 1_000)
       return result
     } catch (error) {
       // A timed out operation can still be mutating storage. Retire its context
@@ -779,6 +836,8 @@ export class BrowserSessions {
 
   private async remove(entry: Entry, handle?: BrowserHandle, opening?: Promise<Context>): Promise<void> {
     stopObservation(entry)
+    await this.snapshotHar(entry, 1_000)
+    entry.har?.recorder.detach()
     if (this.entries.get(entry.info.id) === entry) this.entries.delete(entry.info.id)
     if (entry.closing) return entry.closing
     entry.sessionStorage.clear()

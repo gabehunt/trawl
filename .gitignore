@@ -11,3 +11,7 @@ dist/
 __pycache__/
 .artifacts/
 target/
+
+# HAR captures contain cookies, tokens and response bodies - never commit them.
+data/
+*.har

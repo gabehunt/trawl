@@ -1,6 +1,7 @@
 import type { Cookie, InputCookie, ScrapeResponse } from "./api"
 
 export type * from "./api"
+export type * from "./har"
 export { CAPTCHA_TYPES } from "./api"
 export type * from "./observability"
 

@@ -7,6 +7,7 @@ import { flareSolverrError } from "../adapters/flaresolverr"
 import type { CaptureStore } from "../captureStore"
 import { captures } from "../captures"
 import { getDeps, getPool } from "../deps"
+import { persistScrapeHar } from "../harStore"
 import { requestId } from "../logger"
 import { type MetricsStore, metrics } from "../metrics"
 import { preparePageOperation } from "../pageContent/options"
@@ -81,6 +82,7 @@ export function scrapeRoute(
           parameters: sessionId === undefined ? (body as unknown as Record<string, unknown>) : { ...body, sessionId },
         },
       )
+      if (req.har) await persistScrapeHar(result, req, id)
       return { ...(output ?? serializeResponseBody(result, req.responseBody)), requestId: id }
     } catch (err) {
       if (err instanceof RequestValidationError) {

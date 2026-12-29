@@ -1,5 +1,7 @@
 import type { BrowserHandle } from "@trawl/browser"
+import type { HarDocument } from "@trawl/types"
 import type { Page } from "patchright"
+import { HarRecorder } from "./har"
 import { capturePageScreenshot } from "../screenshot"
 import type { attachPageCapture, CaptureOptions } from "./capture"
 import type { RequestBudget } from "./deadline"
@@ -73,4 +75,23 @@ export async function captureBrowserDocument(
     : undefined
   const evidence = await pageCapture.drain(budget.remaining())
   return { html: await page.content(), shot, evidence }
+}
+
+/** Attaches a per-request HAR recorder to a browser-tier page when the request asked for one. */
+export function startHarCapture(page: Page, capture: CaptureOptions): HarRecorder | undefined {
+  if (!capture.har) return undefined
+  const recorder = new HarRecorder()
+  recorder.attach(page)
+  return recorder
+}
+
+/** Flushes pending HAR body reads within the request budget and returns the document. */
+export async function finishHarCapture(
+  recorder: HarRecorder | undefined,
+  budgetMs: number,
+): Promise<HarDocument | undefined> {
+  if (!recorder) return undefined
+  await recorder.flush(Math.min(3_000, Math.max(0, budgetMs)))
+  const document = recorder.document()
+  return document
 }

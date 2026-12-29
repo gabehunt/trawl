@@ -46,6 +46,7 @@ export {
   needsJs,
 } from "./utils/detect"
 export { isGoogleSorryUrl } from "./utils/googleSorry"
+export { HarRecorder, newHarRunId, validateHarRunId } from "./utils/har"
 export { encodeLegacyCharset, SINGLE_BYTE_ENCODINGS } from "./utils/legacyEncoding"
 export { normalizeProxy, ProxyPool, type ProxySelection } from "./utils/proxyRotator"
 export { isCharsetLessUtf8HtmlFragment, isHtmlContentType, responseCharset } from "./utils/response"

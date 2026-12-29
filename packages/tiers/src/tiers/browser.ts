@@ -10,7 +10,9 @@ import { reportBlocked } from "../utils/blockedEvidence"
 import {
   captureBrowserDocument,
   captureHistorySnapshot,
+  finishHarCapture,
   observeBrowserPage,
+  startHarCapture,
   waitForBrowserLoad,
 } from "../utils/browserCapture"
 import { persistentBrowserWall } from "../utils/browserWall"
@@ -97,6 +99,7 @@ async function runBrowserTierTask<T extends 3 | 4>(
     ))
   let disown = () => {}
   let stopObserving: (() => void) | undefined
+  let harRecorder: ReturnType<typeof startHarCapture>
   // Request captures and overrides must not outlive their operation on a kept page.
   const pageTeardowns: Array<() => unknown> = []
   try {
@@ -116,6 +119,7 @@ async function runBrowserTierTask<T extends 3 | 4>(
       await context.addCookies(normalizeInputCookies(capture.cookies, url))
     }
     const page = capture.sessionPage ?? (await context.newPage())
+    harRecorder = startHarCapture(page, capture)
     if (capture.observePage) stopObserving = observeBrowserPage(page, tier, handle, capture, budget)
     const storageRestore =
       !capture.sessionPage && capture.sessionStorage?.size
@@ -409,6 +413,7 @@ async function runBrowserTierTask<T extends 3 | 4>(
     const cookies: Cookie[] = toCookies(await context.cookies())
 
     captured ??= await captureResponse(mainResponse.response)
+    const har = await finishHarCapture(harRecorder, budget.remaining())
 
     if (capture.historySnapshot) await captureHistorySnapshot(page, tier, capture, budget, shot)
     const userAgent = await page.evaluate(() => navigator.userAgent).catch(() => FINGERPRINT.userAgent)
@@ -430,6 +435,7 @@ async function runBrowserTierTask<T extends 3 | 4>(
       ...evidence,
       redirectChain: capture.redirectChain ? mainResponse.redirectChain : undefined,
       mhtml: isHtmlContentType(captured.contentType) ? pageCapture.archive(page.url(), html) : undefined,
+      har,
     }
   } catch (err) {
     if (proxyUrl && refusalTracker?.proxyAuthRejected) return proxyAuthenticationFailure(tier, start)
@@ -446,6 +452,7 @@ async function runBrowserTierTask<T extends 3 | 4>(
     }
   } finally {
     stopObserving?.()
+    harRecorder?.detach()
     if (capture.sessionPage) {
       for (const teardown of pageTeardowns) await Promise.resolve(teardown()).catch(() => {})
     }

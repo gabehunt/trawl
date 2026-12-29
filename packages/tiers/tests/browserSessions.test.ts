@@ -886,6 +886,20 @@ test("eval records the request owning the retained page under its session lease"
   expect(owners).toEqual(["request-a", "request-a", "request-b"])
 })
 
+test("session HAR recording requires keepPage and a valid capture id", async () => {
+  const { sessions } = fixture()
+  await expect(sessions.create({ id: "har-no-page", har: true })).rejects.toThrow(
+    "HAR recording requires a session with keepPage: true",
+  )
+  await expect(sessions.create({ id: "har-id-only", keepPage: true, harRunId: "abc123" })).rejects.toThrow(
+    "harRunId requires har: true",
+  )
+  await expect(sessions.create({ id: "har-bad-id", keepPage: true, har: true, harRunId: "bad.id" })).rejects.toThrow(
+    "harRunId must contain 1-64 letters, numbers, underscores or hyphens",
+  )
+  expect(await sessions.list()).toEqual([])
+})
+
 test("failed session navigation does not relabel the retained page as the failed request", async () => {
   const { sessions } = fixture()
   await sessions.create({ id: "uncertain", keepPage: true })

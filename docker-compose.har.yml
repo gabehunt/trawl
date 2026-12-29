@@ -1,0 +1,13 @@
+# Override that bind-mounts a host directory at the container's HAR_DIR (/data/hars)
+# instead of the named trawl_hars volume. Pair with docker-compose.yml to let RAE on the
+# host read captures directly:
+#
+#   RAE_HAR_DIR="$HOME/.reverse-api/runs/har" \
+#     docker compose -f docker-compose.yml -f docker-compose.har.yml up -d
+#
+# The directory is created on first write; captures contain cookies and tokens, so keep
+# it private.
+services:
+  trawl:
+    volumes:
+      - ${RAE_HAR_DIR:-./data/hars}:/data/hars

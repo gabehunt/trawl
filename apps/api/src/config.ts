@@ -165,6 +165,12 @@ if (OBSERVABILITY_ENABLED && !METRICS_DASHBOARD_TOKEN) {
 
 export const HISTORY_CAPTURE_MODE = process.env.HISTORY_CAPTURE_MODE?.trim().toLowerCase() || "none"
 export const HISTORY_CAPTURE_REQUESTS = /^(1|true|yes)$/i.test(process.env.HISTORY_CAPTURE_REQUESTS?.trim() ?? "")
+// Optional directory for HAR captures requested with `har: true`. Files are written as
+// `<HAR_DIR>/<runId>/recording.har` (plus metadata.json), matching RAE's run layout so
+// pointing HAR_DIR at `~/.reverse-api/runs/har` lets `reverse-api-engineer engineer <runId>`
+// read them directly. Empty disables on-disk HAR storage (inline `har` still works).
+export const HAR_DIR = process.env.HAR_DIR?.trim() || undefined
+
 export const BROWSER_INSPECTION_ENABLED = /^(1|true|yes)$/i.test(process.env.BROWSER_INSPECTION_ENABLED?.trim() ?? "")
 if (BROWSER_INSPECTION_ENABLED && !OBSERVABILITY_ENABLED)
   throw new Error("Browser inspection requires OBSERVABILITY_ENABLED and its dashboard token")

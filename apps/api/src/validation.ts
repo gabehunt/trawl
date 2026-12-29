@@ -5,6 +5,7 @@ import {
   requireContentTypeForBody,
   SUPPORTED_METHODS,
   sanitizeHeaders,
+  validateHarRunId,
   validateSessionId,
 } from "@trawl/tiers"
 import type { FlareSolverrRequest, ScrapeRequest } from "@trawl/types"
@@ -125,6 +126,7 @@ export function validateScrapeRequest(body: unknown): asserts body is ScrapeRequ
     "redirectChain",
     "blockedEvidence",
     "mhtml",
+    "har",
     "ignoreCertificateErrors",
     "followMetaRefresh",
     "allowShortContent",
@@ -134,6 +136,10 @@ export function validateScrapeRequest(body: unknown): asserts body is ScrapeRequ
     if (req[field] !== undefined && typeof req[field] !== "boolean") {
       throw new RequestValidationError(`${field} must be a boolean`, 400)
     }
+  }
+  if (req.harRunId !== undefined) {
+    validateHarRunId(req.harRunId)
+    if (!req.har) throw new RequestValidationError("harRunId requires har: true", 400)
   }
   if (req.captureResponses !== undefined) {
     if (!Array.isArray(req.captureResponses) || !req.captureResponses.every((pattern) => typeof pattern === "string")) {

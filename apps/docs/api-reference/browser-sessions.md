@@ -29,6 +29,8 @@ Creation options:
 | `ignoreCertificateErrors` | `false`                                 | Context TLS policy; certificate verification remains enabled by default |
 | `publicOnly`              | `false`                                 | Restrict all context connections to public IPs; required for MCP       |
 | `keepPage`                | `false`                                 | Keep one main page open across operations; enables session eval         |
+| `har`                     | `false`                                 | Record the retained page's network traffic into one HAR across operations; requires `keepPage` |
+| `harRunId`                | generated                               | Capture id for the session HAR (1-64 letters, numbers, underscores or hyphens); requires `har` |
 
 Use `POST /sessions/:id/scrape` with ordinary `/scrape` options, including POST bodies, screenshots and diagnostics. The session must already exist. The ID comes from the URL, so omit `sessionId` from the body; if provided, it must match the URL or the request returns 400. `POST /scrape` with the same `sessionId` remains equivalent, including session isolation, fixed proxy/TLS policy, busy handling and deadlines.
 
@@ -210,6 +212,38 @@ Create a session with `POST /sessions` and `{"publicOnly":true}` before passing 
 Public-only sessions resolve and validate destinations at connection time through a local forwarding proxy. Redirects, subresources, popups, background requests and retained-page eval use that same policy. HTTPS keeps the target hostname and the session's certificate policy; configured upstream proxies receive approved literal destination IPs. This option also applies when the session is used through native API or `/v1`.
 
 MCP does not expose login credentials or a POST login tool. Authenticate through `/sessions/:id/scrape` first, on the public-only session. The SDK accepts the same creation option: `trawl.sessions.create({ publicOnly: true, keepPage: true })`.
+
+## HAR recording across a session
+
+A `keepPage` session created with `"har": true` records every exchange on its retained page
+into one HAR 1.2 capture, starting before the first `scrape` and continuing through later
+`scrape`, `click`, `type` and `eval` operations. This is how to capture an interactive flow
+(pagination, search, login) on a challenge-protected site in Tier 3 and hand the traffic
+to RAE.
+
+```sh
+curl -X POST http://localhost:8191/sessions \
+  -H 'Content-Type: application/json' \
+  -d '{"id":"shop","keepPage":true,"har":true,"harRunId":"shopflow01"}'
+
+curl -X POST http://localhost:8191/sessions/shop/scrape \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://shop.example/products","skipHttp":true,"maxTier":3}'
+
+curl -X POST http://localhost:8191/sessions/shop/click \
+  -H 'Content-Type: application/json' -d '{"text":"Next page"}'
+
+curl http://localhost:8191/sessions/shop/har
+```
+
+`POST /sessions` returns `harRunId` when recording is enabled. `GET /sessions/:id/har`
+flushes pending body reads and returns `{ "runId": "...", "har": { "log": ... } }`. With
+`HAR_DIR` set, the capture is also rewritten to `<HAR_DIR>/<runId>/recording.har` after each
+operation (and before teardown), so the file is available even if the session expires or is
+deleted without another call; in that case the response also includes `harFile`. HAR
+recording covers only the retained main page. Sessions created without `keepPage` cannot
+enable it (400), and `harRunId` without `har` is rejected. See
+[Reverse API Engineer & HAR](/integrations/reverse-api-engineer) for the end-to-end flow.
 
 ## Limits and lifecycle
 

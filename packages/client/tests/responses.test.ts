@@ -48,6 +48,15 @@ const detailed: ScrapeResponse = {
     { url: page.url, status: 200, headers: {}, body: null, base64Encoded: false, truncated: false, error: "Unread" },
   ],
   mhtml: "MIME-Version: 1.0",
+  har: {
+    log: {
+      version: "1.2",
+      creator: { name: "trawl", version: "2" },
+      pages: [],
+      entries: [],
+    },
+  },
+  harFile: { runId: "abc123", path: "/data/hars/abc123/recording.har", url: "/hars/abc123", entries: 0, bytes: 0 },
   certificateError: "self-signed certificate",
   favicons: [{ url: "https://target.example/favicon.ico", error: "Unavailable" }],
 }
@@ -99,6 +108,14 @@ describe("SDK response boundary", () => {
     { name: "invalid content type", patch: { contentType: null } },
     { name: "invalid screenshot", patch: { screenshot: 1 } },
     { name: "invalid archive", patch: { mhtml: {} } },
+    { name: "invalid HAR document", patch: { har: { log: { version: "1.1" } } } },
+    {
+      name: "invalid HAR file info",
+      patch: {
+        harFile: { runId: "../escape", path: "/tmp/x", url: "/hars/x", entries: 0, bytes: 0 },
+      },
+    },
+    { name: "invalid HAR error", patch: { harError: 42 } },
     { name: "invalid certificate error", patch: { certificateError: true } },
     { name: "malformed console entry", patch: { consoleLogs: [{ ...detailed.consoleLogs?.[0], level: "trace" }] } },
     { name: "malformed network entry", patch: { networkLogs: [{ ...detailed.networkLogs?.[0], duration: "1" }] } },

@@ -66,6 +66,7 @@ export default defineConfig({
           { text: "Jackett", link: "/integrations/jackett" },
           { text: "*arr Apps", link: "/integrations/arr-apps" },
           { text: "MCP", link: "/integrations/mcp" },
+          { text: "Reverse API Engineer & HAR", link: "/integrations/reverse-api-engineer" },
           { text: "JavaScript Client", link: "/integrations/javascript-client" },
         ],
       },

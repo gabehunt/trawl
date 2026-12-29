@@ -2,6 +2,7 @@ import { Elysia } from "elysia"
 import { HOST, MCP_ENABLED } from "./config"
 import { allowLocalRequest } from "./localAccess"
 import { dashboardRoute } from "./routes/dashboard"
+import { harsRoute } from "./routes/hars"
 import { healthRoute } from "./routes/health"
 import { indexRoute } from "./routes/index"
 import { mcpRoute } from "./routes/mcp"
@@ -36,6 +37,7 @@ export function createApiApp({
     .use(v1Route())
     .use(scrapeRoute())
     .use(sessionsRoute())
+    .use(harsRoute())
     .use(proxyCaRoute())
 
   if (mcpEnabled) app.use(mcpRoute())

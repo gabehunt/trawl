@@ -5,12 +5,14 @@ import {
   normalizeProxy,
   RequestBudget,
   RequestValidationError,
+  validateHarRunId,
   validateSessionId,
 } from "@trawl/tiers"
 import type { CreateBrowserSession, SessionEvalRequest } from "@trawl/types"
 import { Elysia } from "elysia"
 import { captures } from "../captures"
 import { getDeps, getPool } from "../deps"
+import { hars } from "../harStore"
 import { metrics } from "../metrics"
 import { recordSessionEval } from "../sessionActivity"
 
@@ -84,9 +86,14 @@ export function sessionsRoute(deps = getDeps, poolReady: () => unknown = getPool
         throw new RequestValidationError("Request body must be a JSON object", 400)
       const input = body as CreateBrowserSession
       if (input.id !== undefined) validateSessionId(input.id)
-      for (const field of ["headful", "ignoreCertificateErrors", "keepPage", "publicOnly"] as const) {
+      for (const field of ["headful", "ignoreCertificateErrors", "keepPage", "publicOnly", "har"] as const) {
         if (input[field] !== undefined && typeof input[field] !== "boolean")
           throw new RequestValidationError(`${field} must be a boolean`, 400)
+      }
+      if (input.harRunId !== undefined) {
+        if (typeof input.harRunId !== "string") throw new RequestValidationError("harRunId must be a string", 400)
+        validateHarRunId(input.harRunId)
+        if (!input.har) throw new RequestValidationError("harRunId requires har: true", 400)
       }
       if (input.proxy !== undefined && typeof input.proxy !== "string")
         throw new RequestValidationError("proxy must be a URL string", 400)
@@ -99,6 +106,8 @@ export function sessionsRoute(deps = getDeps, poolReady: () => unknown = getPool
         ignoreCertificateErrors: input.ignoreCertificateErrors,
         keepPage: input.keepPage,
         publicOnly: input.publicOnly,
+        har: input.har,
+        harRunId: input.harRunId,
       })
       set.status = 201
       return result
@@ -140,6 +149,16 @@ export function sessionsRoute(deps = getDeps, poolReady: () => unknown = getPool
       const budget = new RequestBudget(deps().defaultMaxTimeout ?? 60_000)
       try {
         return { cookies: await sessions().cookies(params.id, budget) }
+      } finally {
+        budget.dispose()
+      }
+    })
+    .get("/sessions/:id/har", async ({ params }) => {
+      const budget = new RequestBudget(5_000)
+      try {
+        const result = await sessions().har(params.id, budget)
+        const harFile = hars ? await hars.info(result.runId) : undefined
+        return { ...result, ...(harFile ? { harFile } : {}) }
       } finally {
         budget.dispose()
       }

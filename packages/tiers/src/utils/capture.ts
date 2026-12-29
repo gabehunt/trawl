@@ -64,6 +64,9 @@ export interface CaptureOptions extends ResponseCaptureOptions {
   consoleLogs?: boolean
   networkLogs?: boolean
   redirectChain?: boolean
+  // One-shot HAR recording for this browser-tier operation. Sessions keep their own
+  // recorder attached to the retained page instead of using this per-request one.
+  har?: boolean
   // Served by `capturePageFavicons` rather than by this module, for the same reason as
   // `redirectChain`: it rides along so a tier still takes one capture argument. It reads
   // the page after the listeners are drained, so its own fetches never land in the

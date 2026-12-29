@@ -81,6 +81,11 @@ services:
       MHTML_MAX_TOTAL_CHARS: ${MHTML_MAX_TOTAL_CHARS:-8388608}
       MHTML_MAX_INFLIGHT_READS: ${MHTML_MAX_INFLIGHT_READS:-32}
       MHTML_MAX_OMISSION_RECORDS: ${MHTML_MAX_OMISSION_RECORDS:-100}
+      HAR_DIR: ${HAR_DIR:-/data/hars}
+      HAR_MAX_ENTRIES: ${HAR_MAX_ENTRIES:-1000}
+      HAR_MAX_BODY_BYTES: ${HAR_MAX_BODY_BYTES:-2097152}
+      HAR_MAX_TOTAL_BYTES: ${HAR_MAX_TOTAL_BYTES:-16777216}
+      HAR_BODY_TIMEOUT_MS: ${HAR_BODY_TIMEOUT_MS:-3000}
       CAPTCHA_SOLVER: ${CAPTCHA_SOLVER:-none}
       TWOCAPTCHA_API_KEY: ${TWOCAPTCHA_API_KEY:-}
       CAPTCHA_SOLVER_MAX_TASKS: ${CAPTCHA_SOLVER_MAX_TASKS:-1}
@@ -135,6 +140,9 @@ services:
       # Persist the proxy's CA so clients don't need to re-install on every restart.
       - trawl_proxy_ca:${MITM_CA_DIR:-/data/proxy-ca}
       - trawl_metrics:/data/metrics
+      # HAR captures (recording.har + metadata.json per run). Bind-mount RAE's
+      # ~/.reverse-api/runs/har here instead to have `reverse-api-engineer engineer <runId>` read them directly.
+      - trawl_hars:${HAR_DIR:-/data/hars}
     depends_on:
       redis:
         condition: service_healthy
@@ -149,3 +157,4 @@ volumes:
   redis_data:
   trawl_proxy_ca:
   trawl_metrics:
+  trawl_hars:

@@ -3,6 +3,7 @@ import type {
   ConsoleLogEntry,
   Cookie,
   FaviconEntry,
+  HarDocument,
   NetworkLogEntry,
   TierResult,
 } from "@trawl/types"
@@ -26,4 +27,5 @@ export interface BrowserTierResult<T extends 2 | 3 | 4> extends TierResult {
   redirectChain?: string[]
   capturedResponses?: CapturedResponseEntry[]
   mhtml?: string
+  har?: HarDocument
 }

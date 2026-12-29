@@ -15,12 +15,22 @@ The HTTP tier can clear supported ALTCHA and Friendly Captcha v1 access forms wi
 
 [Website](https://trawltools.com), [Documentation](https://docs.trawltools.com), [Latest release](https://github.com/germondai/trawl/releases/latest)
 
+> **Fork note (`gabehunt/trawl`, workspace `rea-trawl`):** this fork adds Tier 3 HAR capture
+> for [reverse-api-engineer](https://github.com/kalil0321/reverse-api-engineer). Request
+> `har: true` (with `skipHttp: true, maxTier: 3`) or create a `keepPage` session with
+> `har: true`; captures are returned inline and, with `HAR_DIR` set, written to
+> `<HAR_DIR>/<runId>/recording.har` - point `HAR_DIR` at RAE's `~/.reverse-api/runs/har` and
+> run `reverse-api-engineer engineer <runId>`. See
+> [Reverse API Engineer & HAR](apps/docs/integrations/reverse-api-engineer.md) and
+> `GET /hars`, `GET /hars/:runId`, `DELETE /hars/:runId`, `GET /sessions/:id/har`.
+
 ## Features
 
 - **Challenge handling:** Cloudflare, Anubis, NCBI proof of work, Akamai, Imperva, DDoS-Guard, Kasada and supported AWS WAF and DataDome flows. Built-in CAPTCHA paths include Turnstile, reCAPTCHA v2, hCaptcha, GeeTest Slide, ALTCHA, Friendly Captcha, CAP, supported Shumei spatial puzzles and the Baxia NC slider. [Coverage and limits](apps/docs/getting-started/challenge-support.md).
 - **Fast repeat requests:** automatic HTTP clearance reuse, Redis or in-memory caching, and browser fallback when required. No named session is needed for shared clearance reuse.
 - **MCP for agents:** read Markdown, scrape HTML, extract structured JSON, capture screenshots and inspect browser activity from known URLs.
 - **Isolated browser sessions:** retain cookies, localStorage, sessionStorage and browser identity. Scrape within a session, keep a page open for JavaScript eval and read cookies. [Session API](apps/docs/api-reference/browser-sessions.md).
+- **HAR capture for RAE:** record Tier 3 (and Tier 2/4) traffic as bounded HAR 1.2 files, inline or in RAE's `<runs>/har/<runId>/recording.har` layout, including across interactive kept-page sessions. [HAR guide](apps/docs/integrations/reverse-api-engineer.md).
 - **API and forward proxy:** use `/scrape`, the FlareSolverr-compatible `/v1` endpoint, or a challenge-aware HTTP/HTTPS proxy with WebSockets and Range support.
 - **Local dashboard:** persistent request history, tier outcomes, failure causes and live updates.
 - **Local solving by default:** optional 2Captcha fallback and opt-in Firefox TLS/HTTP2 impersonation; Bun fetch remains the default HTTP transport.

@@ -16,10 +16,11 @@ import type {
   SessionTypeRequest,
 } from "../../types/src/api"
 import type { RequestCaptures } from "../../types/src/artifacts"
+import type { SessionHarResponse } from "../../types/src/har"
 import type { SessionActivity, SessionActivityPage } from "../../types/src/observability"
 import { isCaptures, isSessionActivity } from "./observability"
 import { prepareScrapeRequest } from "./request"
-import { isCookie, isRecord, isScrapeResponse, isSession } from "./responses"
+import { isCookie, isHarDocument, isHarFileInfo, isRecord, isScrapeResponse, isSession } from "./responses"
 import type { Transport } from "./transport"
 import type { EvalOptions, RequestOptions, ScrapeRequest } from "./types"
 
@@ -138,6 +139,18 @@ export class Sessions {
         isRecord(value) && Array.isArray(value.cookies) && value.cookies.every(isCookie),
     )
     return response.cookies
+  }
+
+  async har(id: string, options: RequestOptions = {}): Promise<SessionHarResponse> {
+    return this.#transport.request(
+      `${sessionPath(id)}/har`,
+      options,
+      (value): value is SessionHarResponse =>
+        isRecord(value) &&
+        typeof value.runId === "string" &&
+        isHarDocument(value.har) &&
+        (value.harFile === undefined || isHarFileInfo(value.harFile)),
+    )
   }
 
   async click(id: string, options: SessionClickRequest, request: RequestOptions = {}): Promise<void> {

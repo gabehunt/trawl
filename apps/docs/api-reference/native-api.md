@@ -45,6 +45,8 @@ interface ScrapeRequest {
   waitForSelector?: string               // CSS selector that ends the settle window early
   blockedEvidence?: boolean              // return the challenge wall on the error, default false
   mhtml?: boolean                        // assemble an MHTML archive of the page, default false
+  har?: boolean                          // record a HAR 1.2 capture on browser tiers, default false
+  harRunId?: string                      // capture id for HAR_DIR; defaults to generated 12-hex id
   ignoreCertificateErrors?: boolean      // load the page even if its TLS certificate fails verification, default false
   followMetaRefresh?: boolean            // follow bounded meta refresh redirects, default false
   allowShortContent?: boolean            // return a browser page under 100 characters instead of failing it, default false
@@ -102,6 +104,8 @@ when a known JSON endpoint provides that data directly.
 | `waitForSelector`           | string   | -        | CSS selector that also ends the settle window early. Only read alongside `captureResponses`                                                                                                                                                                                                                                                               |
 | `blockedEvidence`           | boolean  | false    | When no tier clears the challenge, attach the wall the last browser tier stopped at to the 500 body as `blockedEvidence`. It is never attached to a successful result - see the note below. The image rides along only when `screenshot` is also set                                                                                                      |
 | `mhtml`                     | boolean  | false    | Assemble a `multipart/related` MHTML archive of the page on the browser tiers (2-4) and return it as `mhtml`. An approximation of "Save as MHTML", not an engine snapshot - see the note below                                                                                                                                                            |
+| `har`                       | boolean  | false    | Record the browser tier's network exchanges as HAR 1.2 and return the document as `har`. When `HAR_DIR` is set it is also written to `<HAR_DIR>/<harRunId>/recording.har` (with `metadata.json`) and described in `harFile`. Use `skipHttp: true` / `maxTier: 3` or `SCRAPE_MIN_TIER=3` to force Tier 3 - see [HAR Capture](#har-capture)                                                                        |
+| `harRunId`                  | string   | generated | Capture id used for the on-disk HAR (1-64 letters, numbers, underscores or hyphens). Defaults to a generated 12-hex id. Requires `har: true`. When `HAR_DIR` is RAE's `<runs>/har` directory this is the id `reverse-api-engineer engineer <runId>` takes                                                                                              |
 | `ignoreCertificateErrors`   | boolean  | false    | Load the page even when its TLS certificate fails verification (expired, self-signed, issued for another host) instead of failing the fetch. Off by default, so every other caller keeps a verified connection. An unverified connection no longer proves whose page came back, so the request also gets the crossed-landing guard - see the note below   |
 | `followMetaRefresh`         | boolean  | false    | Follow HTTP(S) meta refresh redirects with delays up to 10 seconds, allowing at most 3 browser-followed hops. Tier 1 escalates eligible HTML forwarders to a browser; Tiers 2-4 follow in the existing context. Reload-only refreshes are ignored. Navigation failures, loops, and exhausted budgets fail the attempt instead of returning the forwarder. |
 | `allowShortContent`         | boolean  | false    | Return a browser-tier (3-4) document under 100 characters as a success instead of failing it with `page returned empty content`, for callers that judge a tiny page themselves. Browser network-error pages and challenge walls are still rejected. |
@@ -190,6 +194,9 @@ interface ScrapeResult {
   redirectChain?: string[]     // URLs the main document walked, same presence rules as consoleLogs
   capturedResponses?: CapturedResponseEntry[]  // matched response bodies, [] when nothing matched
   mhtml?: string               // bounded multipart/related archive, only for requested successful HTML browser results
+  har?: HarDocument            // HAR 1.2 recording, only when har: true and a browser tier served the page
+  harFile?: HarFileInfo        // { runId, path, url, entries, bytes } when HAR_DIR saved the capture
+  harError?: string            // why a requested on-disk HAR was not written; inline har is unaffected
   certificateError?: string    // why the certificate failed verification, only when ignoreCertificateErrors was set and a verified attempt observed it
   favicons?: FaviconEntry[]    // the page's icons, only when requested and a browser tier served the page
   body?: Record<string, number> | { type: 'Buffer'; data: number[] } | string  // target bytes, see responseBody
@@ -378,6 +385,35 @@ The field is excluded from `timings` and tier telemetry. Bounds are tunable via 
 MHTML may contain credentials, personal data and executable JavaScript from the target.
 Treat it as sensitive untrusted content; do not log it or open it outside an appropriate
 sandbox unless you trust the page.
+
+## HAR Capture
+
+`har: true` records the browser tier's network exchanges as a HAR 1.2 document and returns
+it as `har` (`{ log: { version, creator, pages, entries } }`). Each entry carries request and
+response headers, cookies, query parameters, post data, status, redirect target, decode
+sizes, timings and - within the `HAR_*` budgets - request and response bodies. Text bodies
+are stored as UTF-8 text; binary bodies are base64 with `content.encoding: "base64"`.
+Exchanges past `HAR_MAX_ENTRIES` are counted in `log.comment`; bodies past a byte budget
+are omitted with a note on that entry. Tier 1 has no browser network stack, so `har` is
+only present when Tier 2-4 served the page; pair it with `skipHttp: true` and
+`maxTier: 3` (or set `SCRAPE_MIN_TIER=3`) to force Tier 3.
+
+When `HAR_DIR` is configured the same document is written to
+`<HAR_DIR>/<runId>/recording.har` with a companion `metadata.json`, and the response
+includes `harFile: { runId, path, url, entries, bytes }`. `runId` comes from `harRunId` or
+a generated 12-hex id. That layout matches what reverse-api-engineer (RAE) expects for a
+run: point `HAR_DIR` at RAE's `~/.reverse-api/runs/har` (or mount that directory at
+`/data/hars` in Docker) and the returned `runId` can be passed straight to
+`reverse-api-engineer engineer <runId>`.
+
+Saved captures can be listed with `GET /hars`, downloaded with `GET /hars/:runId`
+(`Content-Disposition: attachment`) and deleted with `DELETE /hars/:runId`. The routes
+return 503 when `HAR_DIR` is not configured. Captures contain cookies, authorization
+headers, tokens and response bodies; they are written with private permissions, but the
+native API has no per-user auth, so keep the API on a trusted network and delete captures
+you no longer need. Bounds are tunable via `HAR_*` - see
+[Configuration](/getting-started/configuration#har-capture). For the full RAE workflow see
+[Reverse API Engineer & HAR](/integrations/reverse-api-engineer).
 
 ## Invalid Certificates
 

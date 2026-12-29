@@ -339,6 +339,7 @@ async function scrapeWithinBudget(
     redirectChain: req.redirectChain,
     captureResponses: req.captureResponses,
     favicons: req.favicons,
+    har: req.har,
     settleTimeout: req.settleTimeout,
     waitForSelector: req.waitForSelector,
     blockedEvidence:
@@ -521,6 +522,7 @@ async function scrapeWithinBudget(
           capturedResponses: result.capturedResponses,
           favicons: result.favicons,
           mhtml: result.mhtml,
+          har: result.har,
         }
       },
       Boolean(deps.networkProxy),
@@ -567,7 +569,8 @@ async function scrapeWithinBudget(
     !req.captureResponses?.length &&
     !req.contentWaitForSelector &&
     !req.favicons &&
-    !req.mhtml
+    !req.mhtml &&
+    !req.har
       ? replayJar(session, req.url)
       : undefined
   const httpOrigin = (effectiveUrl?: string) =>
@@ -828,6 +831,7 @@ async function scrapeWithinBudget(
           capturedResponses: t2.capturedResponses,
           favicons: t2.favicons,
           mhtml: t2.mhtml,
+          har: t2.har,
         }
       }
       // Session failed - purge it
@@ -946,6 +950,7 @@ async function scrapeWithinBudget(
           capturedResponses: t3.capturedResponses,
           favicons: t3.favicons,
           mhtml: t3.mhtml,
+          har: t3.har,
         }
       }
       tier3Failure = failureReason(t3, crossed3)
@@ -1079,6 +1084,7 @@ async function scrapeWithinBudget(
         capturedResponses: t4.capturedResponses,
         favicons: t4.favicons,
         mhtml: t4.mhtml,
+        har: t4.har,
       }
     }
 

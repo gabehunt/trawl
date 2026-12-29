@@ -40,6 +40,7 @@ export type {
 } from "../../types/src/api"
 export type * from "../../types/src/artifacts"
 export type * from "../../types/src/browserObservation"
+export type * from "../../types/src/har"
 export type * from "../../types/src/observability"
 export { Trawl } from "./client"
 export type { TrawlErrorDetails } from "./errors"
