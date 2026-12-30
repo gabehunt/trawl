@@ -119,9 +119,8 @@ keep it on a trusted network, never commit HAR files, and delete them when done.
 
 ## Notes for this fork
 
-- TRAWL changes live in this repository (`gabehunt/trawl`, the `rea-trawl` workspace); RAE
-  and the later scraping CLI depend on it only through the HTTP API and the on-disk HAR
-  layout above.
+- TRAWL changes live in this repository (`gabehunt/trawl`); RAE and the scraper CLI depend on
+  it only through the HTTP API and the on-disk HAR layout above.
 - If `har: true` comes back with `har` unset and `harError` saying a browser tier is
   required, force Tier 3 with `skipHttp: true` and `maxTier: 3` (or `SCRAPE_MIN_TIER=3`).
   `maxTier: 3` keeps the request off Tier 4 residential proxies.

@@ -15,7 +15,7 @@ The HTTP tier can clear supported ALTCHA and Friendly Captcha v1 access forms wi
 
 [Website](https://trawltools.com), [Documentation](https://docs.trawltools.com), [Latest release](https://github.com/germondai/trawl/releases/latest)
 
-> **Fork note (`gabehunt/trawl`, workspace `rea-trawl`):** this fork adds Tier 3 HAR capture
+> **Fork note (`gabehunt/trawl`):** this fork adds Tier 3 HAR capture
 > for [reverse-api-engineer](https://github.com/kalil0321/reverse-api-engineer). Request
 > `har: true` (with `skipHttp: true, maxTier: 3`) or create a `keepPage` session with
 > `har: true`; captures are returned inline and, with `HAR_DIR` set, written to
